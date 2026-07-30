@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0f14" />
-  <meta name="description" content="Track any Hyperliquid wallet on-chain and get browser notifications on new activity." />
+  <meta name="description" content="Track multiple Hyperliquid wallets on-chain and get browser notifications on new activity." />
   <title>HL Wallet Tracker</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👁️</text></svg>" />
   <link rel="stylesheet" href="styles.css" />
@@ -24,7 +24,7 @@
     <main class="content">
       <!-- Address input -->
       <section class="card input-card">
-        <label for="addrInput" class="field-label">Wallet address</label>
+        <label for="addrInput" class="field-label">Add a wallet</label>
         <div class="input-row">
           <input
             id="addrInput"
@@ -35,7 +35,7 @@
             spellcheck="false"
             placeholder="0x… Hyperliquid address"
           />
-          <button id="trackBtn" class="btn-primary">Track</button>
+          <button id="trackBtn" class="btn-primary">Add</button>
         </div>
         <p id="inputError" class="input-error" hidden></p>
 
@@ -55,6 +55,9 @@
           </label>
         </div>
       </section>
+
+      <!-- Wallet switcher (multi-wallet) -->
+      <section id="walletBar" class="wallet-bar" hidden aria-label="Tracked wallets"></section>
 
       <!-- Live status -->
       <section id="statusBar" class="status-bar" hidden>

@@ -2,8 +2,10 @@
 // Data source: Hyperliquid public info API (CORS-open POST endpoint).
 
 const API_URL = "https://api.hyperliquid.xyz/info";
-const LS_ADDR = "hl_tracked_addr";
-const LS_THEME = "hl_theme"; // "dark" | "light" | "system"
+const LS_WALLETS = "hl_wallets";      // JSON array of tracked addresses
+const LS_ACTIVE = "hl_active_addr";   // currently selected address
+const LS_THEME = "hl_theme";          // "dark" | "light" | "system"
+const LS_ADDR_LEGACY = "hl_tracked_addr"; // migrate from single-wallet MVP
 
 const $ = (id) => document.getElementById(id);
 
@@ -12,10 +14,10 @@ const el = {
   trackBtn: $("trackBtn"),
   inputError: $("inputError"),
   notifyBtn: $("notifyBtn"),
-  notifyDot: $("notifyDot"),
   notifyLabel: $("notifyLabel"),
   pollSelect: $("pollSelect"),
   themeToggle: $("themeToggle"),
+  walletBar: $("walletBar"),
   statusBar: $("statusBar"),
   statusText: $("statusText"),
   liveDot: $("liveDot"),
@@ -38,18 +40,20 @@ const el = {
   noFills: $("noFills"),
 };
 
+const DEFAULT_COINS = ["BTC", "ETH"];
+
 const state = {
-  address: null,
+  wallets: [],          // [addr, ...] all tracked
+  address: null,        // active address
   pollTimer: null,
   pollMs: 30000,
-  lastFillTid: null, // highest trade id seen, to detect new activity
-  firstLoad: true,
-  positions: [], // last fetched assetPositions, cached for re-filtering
-  coinFilter: new Set(["BTC", "ETH"]), // coins shown; default BTC + ETH only
-  filterTouched: false, // once the user changes the filter, stop auto-defaulting
+  positions: [],        // active wallet's cached positions
+  coinFilter: new Set(DEFAULT_COINS),
+  filterTouched: false,
+  // per-wallet baseline of highest fill tid, so notifications work across wallets
+  lastFillTid: {},      // { addr: tid }
+  seededTid: {},        // { addr: true } once baseline established
 };
-
-const DEFAULT_COINS = ["BTC", "ETH"];
 
 // ---------- formatting helpers ----------
 function fmtUsd(n, { sign = false } = {}) {
@@ -83,6 +87,35 @@ function timeAgo(ms) {
   return Math.floor(h / 24) + "d ago";
 }
 
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+  );
+}
+
+// ---------- persistence ----------
+function loadWallets() {
+  let list = [];
+  try {
+    list = JSON.parse(localStorage.getItem(LS_WALLETS) || "[]");
+    if (!Array.isArray(list)) list = [];
+  } catch {
+    list = [];
+  }
+  // one-time migration from the single-wallet MVP
+  const legacy = localStorage.getItem(LS_ADDR_LEGACY);
+  if (legacy && isValidAddress(legacy) && !list.includes(legacy)) {
+    list.unshift(legacy);
+    localStorage.removeItem(LS_ADDR_LEGACY);
+  }
+  return list.filter(isValidAddress);
+}
+
+function saveWallets() {
+  localStorage.setItem(LS_WALLETS, JSON.stringify(state.wallets));
+  if (state.address) localStorage.setItem(LS_ACTIVE, state.address);
+}
+
 // ---------- API ----------
 async function apiPost(body) {
   const res = await fetch(API_URL, {
@@ -100,6 +133,39 @@ async function fetchWallet(addr) {
     apiPost({ type: "userFills", user: addr }),
   ]);
   return { clearing, fills: Array.isArray(fills) ? fills : [] };
+}
+
+// ---------- wallet switcher (multi-wallet) ----------
+function renderWalletBar() {
+  el.walletBar.innerHTML = "";
+  el.walletBar.hidden = state.wallets.length === 0;
+
+  for (const addr of state.wallets) {
+    const chip = document.createElement("div");
+    chip.className = "wallet-chip" + (addr === state.address ? " active" : "");
+
+    const label = document.createElement("button");
+    label.type = "button";
+    label.className = "wallet-chip-label";
+    label.textContent = shortAddr(addr);
+    label.title = addr;
+    label.setAttribute("aria-pressed", String(addr === state.address));
+    label.addEventListener("click", () => selectWallet(addr));
+
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "wallet-chip-x";
+    close.setAttribute("aria-label", "Remove " + shortAddr(addr));
+    close.textContent = "×";
+    close.addEventListener("click", (e) => {
+      e.stopPropagation();
+      removeWallet(addr);
+    });
+
+    chip.appendChild(label);
+    chip.appendChild(close);
+    el.walletBar.appendChild(chip);
+  }
 }
 
 // ---------- rendering ----------
@@ -121,7 +187,6 @@ function renderSummary(clearing) {
 }
 
 function renderPositions(clearing) {
-  // cache the raw positions so filter toggles can re-render without a refetch
   state.positions = (clearing?.assetPositions || [])
     .map((ap) => ap.position)
     .filter(Boolean);
@@ -133,22 +198,18 @@ function renderPositions(clearing) {
 // Build one toggle chip per coin the wallet holds. BTC/ETH default on.
 function renderFilterBar() {
   const coins = [...new Set(state.positions.map((p) => p.coin))];
-  // drop any filtered coins that are no longer held
   for (const c of [...state.coinFilter]) {
     if (!coins.includes(c) && !DEFAULT_COINS.includes(c)) state.coinFilter.delete(c);
   }
   el.posFilters.innerHTML = "";
   if (coins.length === 0) return;
 
-  // "All" chip
   const allActive = coins.every((c) => state.coinFilter.has(c));
   el.posFilters.appendChild(makeChip("All", allActive, () => {
     state.filterTouched = true;
-    if (allActive) {
-      state.coinFilter = new Set(DEFAULT_COINS.filter((c) => coins.includes(c)));
-    } else {
-      state.coinFilter = new Set(coins);
-    }
+    state.coinFilter = allActive
+      ? new Set(DEFAULT_COINS.filter((c) => coins.includes(c)))
+      : new Set(coins);
     renderFilterBar();
     applyPositionFilter();
   }));
@@ -197,13 +258,23 @@ function applyPositionFilter() {
   el.noFilteredPositions.hidden = true;
 
   for (const p of shown) {
-    const size = Number(p.szi);
-    const isLong = size >= 0;
-    const upnl = Number(p.unrealizedPnl || 0);
+    el.positionsList.appendChild(buildPositionCard(p));
+  }
+}
 
-    const item = document.createElement("div");
-    item.className = "pos-item";
-    item.innerHTML = `
+function buildPositionCard(p) {
+  const size = Number(p.szi);
+  const isLong = size >= 0;
+  const upnl = Number(p.unrealizedPnl || 0);
+  const liq = p.liquidationPx != null ? Number(p.liquidationPx) : null;
+  // cumFunding.sinceOpen: positive = paid, negative = received. Flip sign for P/L view.
+  const fundingRaw = p.cumFunding ? Number(p.cumFunding.sinceOpen) : null;
+  const fundingPnl = fundingRaw != null ? -fundingRaw : null;
+
+  const item = document.createElement("div");
+  item.className = "pos-item";
+  item.innerHTML = `
+    <div class="pos-top">
       <div class="pos-left">
         <span class="coin"><span class="coin-name">${escapeHtml(p.coin)}</span><span class="side-tag ${isLong ? "side-long" : "side-short"}">${isLong ? "LONG" : "SHORT"}</span></span>
         <span class="sub">Size ${fmtNum(Math.abs(size))} · Entry ${fmtUsd(p.entryPx)}</span>
@@ -211,9 +282,23 @@ function applyPositionFilter() {
       <div class="pos-right">
         <div class="val">${fmtUsd(p.positionValue)}</div>
         <div class="sub ${upnl >= 0 ? "up" : "down"}">${fmtUsd(upnl, { sign: true })}</div>
-      </div>`;
-    el.positionsList.appendChild(item);
-  }
+      </div>
+    </div>
+    <div class="pos-meta">
+      <div class="meta-cell">
+        <span class="meta-label">Liq. price</span>
+        <span class="meta-value ${liq == null ? "muted" : "warn"}">${liq == null ? "None" : fmtUsd(liq)}</span>
+      </div>
+      <div class="meta-cell">
+        <span class="meta-label">Funding</span>
+        <span class="meta-value ${fundingPnl == null ? "muted" : fundingPnl >= 0 ? "up" : "down"}">${fundingPnl == null ? "—" : fmtUsd(fundingPnl, { sign: true })}</span>
+      </div>
+      <div class="meta-cell">
+        <span class="meta-label">Leverage</span>
+        <span class="meta-value">${p.leverage ? escapeHtml(String(p.leverage.value)) + "×" : "—"}</span>
+      </div>
+    </div>`;
+  return item;
 }
 
 function renderFills(fills, newTids) {
@@ -248,12 +333,6 @@ function renderFills(fills, newTids) {
   }
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
-  );
-}
-
 // ---------- notifications ----------
 function updateNotifyUI() {
   const perm = "Notification" in window ? Notification.permission : "unsupported";
@@ -274,59 +353,82 @@ function updateNotifyUI() {
 
 async function requestNotify() {
   if (!("Notification" in window)) return;
-  if (Notification.permission === "default") {
-    await Notification.requestPermission();
-  }
+  if (Notification.permission === "default") await Notification.requestPermission();
   updateNotifyUI();
 }
 
-function notifyNewFills(newFills) {
+function notifyNewFills(addr, newFills) {
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   const count = newFills.length;
   const first = newFills[0];
-  const title = count === 1 ? `New fill: ${first.coin}` : `${count} new fills`;
+  const who = shortAddr(addr);
+  const title = count === 1 ? `${who}: new ${first.coin} fill` : `${who}: ${count} new fills`;
   const body =
     count === 1
       ? `${first.dir || first.side} ${fmtNum(first.sz)} @ ${fmtUsd(first.px)}`
-      : `${shortAddr(state.address)} just traded`;
+      : `${who} just traded`;
   try {
     new Notification(title, {
       body,
       icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>%F0%9F%91%81%EF%B8%8F</text></svg>",
-      tag: "hl-fill-" + first.tid,
+      tag: "hl-fill-" + addr + "-" + first.tid,
     });
   } catch (e) {
     /* notification construction can throw on some mobile browsers */
   }
 }
 
+// Poll every tracked wallet for new fills so background wallets still notify.
+async function checkAllWalletsForActivity(exclude) {
+  for (const addr of state.wallets) {
+    if (addr === exclude) continue;
+    try {
+      const fills = await apiPost({ type: "userFills", user: addr });
+      handleFillDelta(addr, Array.isArray(fills) ? fills : []);
+    } catch {
+      /* ignore a single wallet's transient error */
+    }
+  }
+}
+
+// Update the per-wallet tid baseline and fire notifications for genuinely new fills.
+function handleFillDelta(addr, fills) {
+  const prev = state.lastFillTid[addr];
+  if (state.seededTid[addr] && prev != null) {
+    const newFills = fills.filter((f) => f.tid > prev);
+    if (newFills.length > 0) notifyNewFills(addr, newFills);
+  }
+  if (fills.length > 0) {
+    state.lastFillTid[addr] = Math.max(...fills.map((f) => f.tid));
+  }
+  state.seededTid[addr] = true;
+  return fills;
+}
+
 // ---------- core refresh loop ----------
 async function refresh() {
   if (!state.address) return;
+  const active = state.address;
   setStatus("Refreshing…", "live");
   try {
-    const { clearing, fills } = await fetchWallet(state.address);
+    const { clearing, fills } = await fetchWallet(active);
 
-    // detect new fills by trade id
+    // new-fill detection for the active wallet (drives the flash highlight)
+    const prev = state.lastFillTid[active];
+    const seeded = state.seededTid[active];
     const newTids = new Set();
-    let newFills = [];
-    if (state.lastFillTid !== null) {
-      newFills = fills.filter((f) => f.tid > state.lastFillTid);
-      newFills.forEach((f) => newTids.add(f.tid));
+    if (seeded && prev != null) {
+      fills.filter((f) => f.tid > prev).forEach((f) => newTids.add(f.tid));
     }
-    if (fills.length > 0) {
-      state.lastFillTid = Math.max(...fills.map((f) => f.tid));
-    }
+    handleFillDelta(active, fills);
 
     renderSummary(clearing);
     renderPositions(clearing);
     renderFills(fills, newTids);
-
-    if (!state.firstLoad && newFills.length > 0) {
-      notifyNewFills(newFills);
-    }
-    state.firstLoad = false;
     setStatus("Updated " + new Date().toLocaleTimeString(), "live");
+
+    // background wallets: notify on their activity without switching view
+    checkAllWalletsForActivity(active);
   } catch (e) {
     setStatus("Error: " + e.message + " — will retry", "stale");
   }
@@ -340,36 +442,72 @@ function setStatus(text, mode) {
 
 function startPolling() {
   stopPolling();
-  if (state.pollMs > 0) {
-    state.pollTimer = setInterval(refresh, state.pollMs);
-  }
+  if (state.pollMs > 0) state.pollTimer = setInterval(refresh, state.pollMs);
 }
 function stopPolling() {
   if (state.pollTimer) clearInterval(state.pollTimer);
   state.pollTimer = null;
 }
 
-// ---------- track action ----------
-async function track(addr) {
-  const clean = addr.trim().toLowerCase();
+// ---------- wallet actions ----------
+function addWallet(raw) {
+  const clean = raw.trim().toLowerCase();
   if (!isValidAddress(clean)) {
     el.inputError.textContent = "Enter a valid 0x address (40 hex chars).";
     el.inputError.hidden = false;
     return;
   }
   el.inputError.hidden = true;
-  state.address = clean;
-  state.lastFillTid = null;
-  state.firstLoad = true;
-  state.coinFilter = new Set(DEFAULT_COINS); // reset to BTC/ETH default for the new wallet
+  if (!state.wallets.includes(clean)) {
+    state.wallets.push(clean);
+  }
+  el.addrInput.value = "";
+  saveWallets();
+  renderWalletBar();
+  selectWallet(clean);
+}
+
+function selectWallet(addr) {
+  if (!state.wallets.includes(addr)) return;
+  state.address = addr;
+  state.positions = [];
+  state.coinFilter = new Set(DEFAULT_COINS);
   state.filterTouched = false;
-  localStorage.setItem(LS_ADDR, clean);
+  saveWallets();
+  renderWalletBar();
 
-  el.trackedAddr.textContent = shortAddr(clean);
-  el.explorerLink.href = "https://hyperdash.com/address/" + clean;
+  el.trackedAddr.textContent = shortAddr(addr);
+  el.explorerLink.href = "https://hyperdash.com/address/" + addr;
 
-  await refresh();
+  refresh();
   startPolling();
+}
+
+function removeWallet(addr) {
+  const idx = state.wallets.indexOf(addr);
+  if (idx === -1) return;
+  state.wallets.splice(idx, 1);
+  delete state.lastFillTid[addr];
+  delete state.seededTid[addr];
+  saveWallets();
+
+  if (state.address === addr) {
+    if (state.wallets.length > 0) {
+      selectWallet(state.wallets[Math.max(0, idx - 1)]);
+    } else {
+      // no wallets left — reset the view
+      state.address = null;
+      stopPolling();
+      localStorage.removeItem(LS_ACTIVE);
+      el.summarySection.hidden = true;
+      el.positionsSection.hidden = true;
+      el.fillsSection.hidden = true;
+      el.statusBar.hidden = true;
+      renderWalletBar();
+    }
+  } else {
+    renderWalletBar();
+  }
 }
 
 // ---------- theme ----------
@@ -403,9 +541,9 @@ function init() {
 
   updateNotifyUI();
 
-  el.trackBtn.addEventListener("click", () => track(el.addrInput.value));
+  el.trackBtn.addEventListener("click", () => addWallet(el.addrInput.value));
   el.addrInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") track(el.addrInput.value);
+    if (e.key === "Enter") addWallet(el.addrInput.value);
   });
   el.refreshBtn.addEventListener("click", refresh);
   el.notifyBtn.addEventListener("click", requestNotify);
@@ -415,7 +553,6 @@ function init() {
     startPolling();
   });
 
-  // pause polling when tab hidden, resume + refresh when visible
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       stopPolling();
@@ -425,10 +562,12 @@ function init() {
     }
   });
 
-  const saved = localStorage.getItem(LS_ADDR);
-  if (saved) {
-    el.addrInput.value = saved;
-    track(saved);
+  // load tracked wallets and select the last-active one
+  state.wallets = loadWallets();
+  renderWalletBar();
+  if (state.wallets.length > 0) {
+    const active = localStorage.getItem(LS_ACTIVE);
+    selectWallet(state.wallets.includes(active) ? active : state.wallets[0]);
   }
 }
 

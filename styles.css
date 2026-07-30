@@ -11,7 +11,11 @@
   --up: #35e0a1;
   --down: #ff5c7a;
   --shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
-  --radius: 16px;
+  --radius: 18px;
+  --material: rgba(22, 30, 40, 0.72);
+  /* critically-damped-ish spring for taps; a touch of overshoot for momentum */
+  --spring: cubic-bezier(0.34, 1.2, 0.64, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 [data-theme="light"] {
@@ -27,6 +31,7 @@
   --up: #0aa06e;
   --down: #d63a5b;
   --shadow: 0 6px 24px rgba(15, 26, 38, 0.08);
+  --material: rgba(255, 255, 255, 0.7);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -34,12 +39,14 @@
 html { -webkit-text-size-adjust: 100%; }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background: var(--bg);
   color: var(--text);
   line-height: 1.45;
+  letter-spacing: -0.01em; /* body sits near 0; large text tightens further below */
   -webkit-font-smoothing: antialiased;
-  transition: background 0.25s ease, color 0.25s ease;
+  text-rendering: optimizeLegibility;
+  transition: background 0.3s var(--ease-out), color 0.3s var(--ease-out);
 }
 
 .app {
@@ -58,14 +65,14 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 16px 18px;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--material);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
   border-bottom: 1px solid var(--border);
 }
 
 .brand { display: flex; align-items: center; gap: 10px; }
-.brand h1 { font-size: 18px; font-weight: 650; letter-spacing: -0.2px; }
+.brand h1 { font-size: 19px; font-weight: 680; letter-spacing: -0.022em; }
 .brand-dot {
   width: 12px; height: 12px; border-radius: 50%;
   background: radial-gradient(circle at 30% 30%, var(--accent), transparent 80%), var(--accent);
@@ -81,9 +88,11 @@ body {
   font-size: 18px;
   cursor: pointer;
   display: grid; place-items: center;
-  transition: transform 0.15s ease, background 0.2s ease;
+  transition: transform 0.34s var(--spring), background 0.2s var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
-.icon-btn:active { transform: scale(0.92); }
+.icon-btn:active { transform: scale(0.9); transition-duration: 0.1s; }
 
 .content { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 
@@ -95,6 +104,11 @@ body {
   box-shadow: var(--shadow);
   max-width: 100%;
   overflow: hidden; /* keep child content from spilling past the box */
+  animation: card-in 0.42s var(--ease-out) both;
+}
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.994); }
+  to { opacity: 1; transform: none; }
 }
 
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
@@ -118,9 +132,11 @@ body {
   background: var(--bg-elev);
   color: var(--text-dim);
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+  transition: background 0.2s var(--ease-out), color 0.2s var(--ease-out), border-color 0.2s var(--ease-out), transform 0.34s var(--spring);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
-.chip:active { transform: scale(0.94); }
+.chip:active { transform: scale(0.9); transition-duration: 0.1s; }
 .chip.active {
   background: var(--accent-soft);
   color: var(--accent);
@@ -161,10 +177,12 @@ body {
   background: var(--accent);
   color: #05130d;
   cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.2s ease;
+  transition: transform 0.34s var(--spring), opacity 0.2s var(--ease-out);
   white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
-.btn-primary:active { transform: scale(0.95); }
+.btn-primary:active { transform: scale(0.94); transition-duration: 0.1s; }
 .btn-primary:disabled { opacity: 0.5; cursor: default; }
 
 .input-error { color: var(--danger); font-size: 13px; margin-top: 8px; }
@@ -207,6 +225,67 @@ body {
   color: var(--text);
   font-size: 14px;
 }
+
+/* Wallet switcher — horizontal, momentum-scrolling row of tracked wallets */
+.wallet-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  padding-bottom: 2px;
+  margin: -2px 0;
+  scrollbar-width: none;
+}
+.wallet-bar::-webkit-scrollbar { display: none; }
+
+.wallet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  transition: border-color 0.2s var(--ease-out), background 0.2s var(--ease-out), transform 0.34s var(--spring);
+}
+.wallet-chip.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.wallet-chip-label {
+  padding: 8px 4px 8px 14px;
+  font-family: "SF Mono", ui-monospace, Menlo, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: none;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.wallet-chip.active .wallet-chip-label { color: var(--accent); }
+.wallet-chip-label:active { transform: scale(0.96); }
+.wallet-chip-x {
+  width: 26px; height: 26px;
+  margin-right: 5px;
+  display: grid; place-items: center;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font-size: 18px;
+  line-height: 1;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.2s var(--ease-out), color 0.2s var(--ease-out), transform 0.34s var(--spring);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.wallet-chip-x:hover { color: var(--danger); }
+.wallet-chip-x:active { transform: scale(0.82); transition-duration: 0.1s; }
 
 .status-bar {
   display: flex;
@@ -267,13 +346,13 @@ body {
   padding: 12px;
 }
 .metric-label { display: block; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
-.metric-value { display: block; font-size: 19px; font-weight: 650; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.metric-value { display: block; font-size: 20px; font-weight: 680; margin-top: 4px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .metric-value.up { color: var(--up); }
 .metric-value.down { color: var(--down); }
 
 .pos-list, .fills-list { display: flex; flex-direction: column; gap: 10px; }
 
-.pos-item, .fill-item {
+.fill-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -281,8 +360,34 @@ body {
   padding: 12px;
   background: var(--bg-elev);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
 }
+.pos-item {
+  padding: 12px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  transition: transform 0.34s var(--spring), border-color 0.2s var(--ease-out);
+}
+.pos-item:active { transform: scale(0.985); transition-duration: 0.1s; }
+.pos-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pos-meta {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.meta-cell { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
+.meta-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-dim); }
+.meta-value { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta-value.warn { color: #f0a13a; }
+.meta-value.muted { color: var(--text-dim); }
 .pos-left, .fill-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 auto; }
 .coin { font-weight: 650; font-size: 15px; display: flex; align-items: center; gap: 6px; min-width: 0; }
 .coin-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -318,4 +423,16 @@ body {
 
 @media (min-width: 480px) {
   .metrics { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* Respect reduced-motion: cross-fade instead of spring/slide, no looping pulse. */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .card { animation: none; }
+  .live-dot { animation: none; }
 }
