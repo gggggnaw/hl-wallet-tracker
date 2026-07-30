@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f14" />
+  <meta name="description" content="Track any Hyperliquid wallet on-chain and get browser notifications on new activity." />
+  <title>HL Wallet Tracker</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👁️</text></svg>" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>HL Tracker</h1>
+      </div>
+      <button id="themeToggle" class="icon-btn" title="Toggle light / dark / system" aria-label="Toggle theme">
+        <span class="theme-glyph">◐</span>
+      </button>
+    </header>
+
+    <main class="content">
+      <!-- Address input -->
+      <section class="card input-card">
+        <label for="addrInput" class="field-label">Wallet address</label>
+        <div class="input-row">
+          <input
+            id="addrInput"
+            type="text"
+            inputmode="text"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="0x… Hyperliquid address"
+          />
+          <button id="trackBtn" class="btn-primary">Track</button>
+        </div>
+        <p id="inputError" class="input-error" hidden></p>
+
+        <div class="controls">
+          <button id="notifyBtn" class="btn-ghost">
+            <span class="dot" id="notifyDot"></span>
+            <span id="notifyLabel">Enable notifications</span>
+          </button>
+          <label class="poll-select">
+            <span>Refresh</span>
+            <select id="pollSelect">
+              <option value="15000">15s</option>
+              <option value="30000" selected>30s</option>
+              <option value="60000">1m</option>
+              <option value="0">Off</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <!-- Live status -->
+      <section id="statusBar" class="status-bar" hidden>
+        <span class="status-left">
+          <span id="liveDot" class="live-dot"></span>
+          <span id="statusText">Idle</span>
+        </span>
+        <button id="refreshBtn" class="btn-tiny">Refresh now</button>
+      </section>
+
+      <!-- Portfolio summary -->
+      <section id="summarySection" class="card summary-card" hidden>
+        <div class="summary-head">
+          <span class="mono-addr" id="trackedAddr"></span>
+          <a id="explorerLink" class="ext-link" target="_blank" rel="noopener noreferrer">Hyperdash ↗</a>
+        </div>
+        <div class="metrics">
+          <div class="metric">
+            <span class="metric-label">Account value</span>
+            <span class="metric-value" id="mAccountValue">—</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Open position notional</span>
+            <span class="metric-value" id="mNotional">—</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Unrealized PnL</span>
+            <span class="metric-value" id="mUpnl">—</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Withdrawable</span>
+            <span class="metric-value" id="mWithdrawable">—</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Open positions -->
+      <section id="positionsSection" class="card" hidden>
+        <h2 class="section-title">Open positions</h2>
+        <div id="positionsList" class="pos-list"></div>
+        <p id="noPositions" class="empty-note" hidden>No open positions.</p>
+      </section>
+
+      <!-- Recent fills -->
+      <section id="fillsSection" class="card" hidden>
+        <h2 class="section-title">Recent fills</h2>
+        <div id="fillsList" class="fills-list"></div>
+        <p id="noFills" class="empty-note" hidden>No recent fills.</p>
+      </section>
+
+      <section class="disclaimer">
+        <p>Data from Hyperliquid's public info API. Read-only. No keys, no custody. Not financial advice.</p>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
