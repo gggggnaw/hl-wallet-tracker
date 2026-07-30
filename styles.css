@@ -95,18 +95,6 @@ body {
 .icon-btn:active { transform: scale(0.9); transition-duration: 0.1s; }
 
 .header-actions { display: flex; align-items: center; gap: 8px; }
-.lang-select {
-  height: 40px;
-  padding: 0 10px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
 
 .content { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 
@@ -364,20 +352,34 @@ body {
   cursor: pointer;
 }
 
-.summary-head {
+/* Sticky active-wallet bar — stays pinned below the header while scrolling
+   so users always know which wallet they're viewing. */
+.active-wallet {
+  position: sticky;
+  top: calc(72px + env(safe-area-inset-top));
+  z-index: 9;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--material);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--shadow);
 }
 .mono-addr {
   font-family: "SF Mono", ui-monospace, Menlo, monospace;
   font-size: 13px;
-  color: var(--text-dim);
+  color: var(--text);
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 .ext-link { color: var(--accent); font-size: 13px; text-decoration: none; white-space: nowrap; }
 

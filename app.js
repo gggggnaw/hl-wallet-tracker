@@ -6,53 +6,30 @@ const LS_WALLETS = "hl_wallets";      // JSON array of tracked addresses
 const LS_ACTIVE = "hl_active_addr";   // currently selected address
 const LS_THEME = "hl_theme";          // "dark" | "light" | "system"
 const LS_ADDR_LEGACY = "hl_tracked_addr"; // migrate from single-wallet MVP
-const LS_LANG = "hl_lang";            // "en" | "zh-CN"
 const LS_FILLS_OPEN = "hl_fills_open"; // "1" | "0"
 
-// ---------- i18n ----------
-const I18N = {
-  en: {
-    add: "Add", addWallet: "Add a wallet", addrPlaceholder: "0x… Hyperliquid address",
-    refresh: "Refresh", enableNotif: "Enable notifications", notifOn: "Notifications on",
-    notifBlocked: "Notifications blocked", notifUnsupported: "Notifications unsupported",
-    accountValue: "Account value", notional: "Open position notional",
-    unrealizedPnl: "Unrealized PnL", withdrawable: "Withdrawable",
-    openPositions: "Open positions", recentFills: "Recent fills",
-    noPositions: "No open positions.", noFilteredPositions: "No positions match the selected coins.",
-    noFills: "No recent fills.", all: "All",
-    size: "Size", entry: "Entry price", value: "Value", pnl: "PnL",
-    liqPrice: "Liq. price", funding: "Funding", leverage: "Leverage", none: "None",
-    long: "LONG", short: "SHORT", buy: "Buy", sell: "Sell",
-    refreshing: "Refreshing…", updated: "Updated", errorRetry: "— will retry",
-    invalidAddr: "Enter a valid 0x address (40 hex chars).",
-    ofCount: (a, b) => `${a} of ${b}`, ago: (t) => t,
-    disclaimer: "Data from Hyperliquid's public info API. Read-only. No keys, no custody. Not financial advice.",
-    removeWallet: (a) => "Remove " + a,
-  },
-  "zh-CN": {
-    add: "添加", addWallet: "添加钱包", addrPlaceholder: "0x… Hyperliquid 地址",
-    refresh: "刷新", enableNotif: "开启通知", notifOn: "通知已开启",
-    notifBlocked: "通知被拦截", notifUnsupported: "不支持通知",
-    accountValue: "账户价值", notional: "持仓名义价值",
-    unrealizedPnl: "未实现盈亏", withdrawable: "可提现",
-    openPositions: "当前持仓", recentFills: "最近成交",
-    noPositions: "暂无持仓。", noFilteredPositions: "没有符合所选币种的持仓。",
-    noFills: "暂无成交记录。", all: "全部",
-    size: "数量", entry: "开仓价", value: "价值", pnl: "盈亏",
-    liqPrice: "强平价", funding: "资金费", leverage: "杠杆", none: "无",
-    long: "多", short: "空", buy: "买入", sell: "卖出",
-    refreshing: "刷新中…", updated: "更新于", errorRetry: "— 将重试",
-    invalidAddr: "请输入有效的 0x 地址（40 位十六进制）。",
-    ofCount: (a, b) => `${b} 中的 ${a}`, ago: agoZh,
-    disclaimer: "数据来自 Hyperliquid 公共信息 API。只读，无密钥，无托管。非投资建议。",
-    removeWallet: (a) => "移除 " + a,
-  },
+// ---------- strings (English only) ----------
+const STRINGS = {
+  add: "Add", addWallet: "Add a wallet", addrPlaceholder: "0x… Hyperliquid address",
+  refresh: "Refresh", enableNotif: "Enable notifications", notifOn: "Notifications on",
+  notifBlocked: "Notifications blocked", notifUnsupported: "Notifications unsupported",
+  accountValue: "Account value", notional: "Open position notional",
+  unrealizedPnl: "Unrealized PnL", withdrawable: "Withdrawable",
+  openPositions: "Open positions", recentFills: "Recent fills",
+  noPositions: "No open positions.", noFilteredPositions: "No positions match the selected coins.",
+  noFills: "No recent fills.", all: "All",
+  size: "Size", entry: "Entry price", value: "Value", pnl: "PnL",
+  liqPrice: "Liq. price", funding: "Funding", leverage: "Leverage", none: "None",
+  long: "LONG", short: "SHORT", buy: "Buy", sell: "Sell",
+  refreshing: "Refreshing…", updated: "Updated", errorRetry: "— will retry",
+  invalidAddr: "Enter a valid 0x address (40 hex chars).",
+  ofCount: (a, b) => `${a} of ${b}`, ago: (t) => t,
+  disclaimer: "Data from Hyperliquid's public info API. Read-only. No keys, no custody. Not financial advice.",
+  removeWallet: (a) => "Remove " + a,
 };
 
-let LANG = "en";
 function t(key, ...args) {
-  const dict = I18N[LANG] || I18N.en;
-  const v = dict[key] != null ? dict[key] : I18N.en[key];
+  const v = STRINGS[key];
   return typeof v === "function" ? v(...args) : v;
 }
 
@@ -66,7 +43,6 @@ const el = {
   notifyLabel: $("notifyLabel"),
   pollSelect: $("pollSelect"),
   themeToggle: $("themeToggle"),
-  langSelect: $("langSelect"),
   fillsToggle: $("fillsToggle"),
   fillsBody: $("fillsBody"),
   walletBar: $("walletBar"),
@@ -74,6 +50,7 @@ const el = {
   statusText: $("statusText"),
   liveDot: $("liveDot"),
   refreshBtn: $("refreshBtn"),
+  activeWallet: $("activeWallet"),
   summarySection: $("summarySection"),
   trackedAddr: $("trackedAddr"),
   explorerLink: $("explorerLink"),
@@ -109,7 +86,7 @@ const state = {
 
 // ---------- formatting helpers ----------
 function localeTag() {
-  return LANG === "zh-CN" ? "zh-CN" : "en-US";
+  return "en-US";
 }
 
 // USD, rounded to whole dollars by default (2dp figures were too condensed on mobile).
@@ -146,18 +123,7 @@ function isValidAddress(a) {
   return /^0x[0-9a-fA-F]{40}$/.test(a.trim());
 }
 
-function agoZh(ms) {
-  const s = Math.floor((Date.now() - ms) / 1000);
-  if (s < 60) return s + "秒前";
-  const m = Math.floor(s / 60);
-  if (m < 60) return m + "分钟前";
-  const h = Math.floor(m / 60);
-  if (h < 24) return h + "小时前";
-  return Math.floor(h / 24) + "天前";
-}
-
 function timeAgo(ms) {
-  if (LANG === "zh-CN") return agoZh(ms);
   const s = Math.floor((Date.now() - ms) / 1000);
   if (s < 60) return s + "s ago";
   const m = Math.floor(s / 60);
@@ -264,6 +230,7 @@ function renderSummary(clearing) {
   el.mUpnl.classList.toggle("down", upnl < 0);
 
   el.summarySection.hidden = false;
+  el.activeWallet.hidden = false;
   fitMetrics();
 }
 
@@ -590,6 +557,7 @@ function selectWallet(addr) {
 
   el.trackedAddr.textContent = shortAddr(addr);
   el.explorerLink.href = "https://hyperdash.com/address/" + addr;
+  el.activeWallet.hidden = false;
 
   refresh();
   startPolling();
@@ -611,6 +579,7 @@ function removeWallet(addr) {
       state.address = null;
       stopPolling();
       localStorage.removeItem(LS_ACTIVE);
+      el.activeWallet.hidden = true;
       el.summarySection.hidden = true;
       el.positionsSection.hidden = true;
       el.fillsSection.hidden = true;
@@ -643,13 +612,8 @@ function cycleTheme() {
   applyTheme(next);
 }
 
-// ---------- i18n application ----------
-function applyLang(lang) {
-  LANG = I18N[lang] ? lang : "en";
-  localStorage.setItem(LS_LANG, LANG);
-  document.documentElement.setAttribute("lang", LANG);
-  if (el.langSelect) el.langSelect.value = LANG;
-
+// ---------- static strings ----------
+function applyStrings() {
   // swap static text nodes tagged with data-i18n
   document.querySelectorAll("[data-i18n]").forEach((node) => {
     const key = node.getAttribute("data-i18n");
@@ -664,14 +628,6 @@ function applyLang(lang) {
       if (typeof val === "string") node.setAttribute(attr.trim(), val);
     });
   });
-
-  updateNotifyUI();
-  renderWalletBar();
-  // re-render dynamic content in the new language
-  if (state.address) {
-    renderFilterBar();
-    applyPositionFilter();
-  }
 }
 
 // ---------- collapsible recent fills ----------
@@ -692,14 +648,12 @@ function init() {
     if ((localStorage.getItem(LS_THEME) || "dark") === "system") applyTheme("system");
   });
 
-  // language: saved choice, else browser preference, else English
-  const savedLang = localStorage.getItem(LS_LANG);
-  const browserZh = (navigator.language || "").toLowerCase().startsWith("zh");
-  applyLang(savedLang || (browserZh ? "zh-CN" : "en"));
-  el.langSelect.addEventListener("change", () => applyLang(el.langSelect.value));
+  // English only — populate the static UI strings
+  applyStrings();
+  updateNotifyUI();
 
-  // collapsible fills: restore last state (default open)
-  setFillsOpen(localStorage.getItem(LS_FILLS_OPEN) !== "0");
+  // collapsible fills: restore last state (default collapsed)
+  setFillsOpen(localStorage.getItem(LS_FILLS_OPEN) === "1");
   el.fillsToggle.addEventListener("click", toggleFills);
 
   // re-fit metric text when the viewport width changes
