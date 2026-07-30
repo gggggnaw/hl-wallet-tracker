@@ -93,6 +93,38 @@ body {
   border-radius: var(--radius);
   padding: 16px;
   box-shadow: var(--shadow);
+  max-width: 100%;
+  overflow: hidden; /* keep child content from spilling past the box */
+}
+
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.section-head .section-title { margin-bottom: 0; }
+.pos-count { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.filter-bar:empty { display: none; }
+
+.chip {
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+}
+.chip:active { transform: scale(0.94); }
+.chip.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .field-label, .section-title {
@@ -251,11 +283,13 @@ body {
   border: 1px solid var(--border);
   border-radius: 12px;
 }
-.pos-left, .fill-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.coin { font-weight: 650; font-size: 15px; }
-.sub { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
-.pos-right, .fill-right { text-align: right; font-variant-numeric: tabular-nums; }
-.pos-right .val, .fill-right .val { font-weight: 600; font-size: 14px; }
+.pos-left, .fill-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 auto; }
+.coin { font-weight: 650; font-size: 15px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.coin-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.side-tag { flex: 0 0 auto; }
+.sub { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pos-right, .fill-right { text-align: right; font-variant-numeric: tabular-nums; flex: 0 0 auto; max-width: 55%; }
+.pos-right .val, .fill-right .val { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 
 .side-tag {
   display: inline-block;

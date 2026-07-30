@@ -29,7 +29,10 @@ const el = {
   mWithdrawable: $("mWithdrawable"),
   positionsSection: $("positionsSection"),
   positionsList: $("positionsList"),
+  posCount: $("posCount"),
+  posFilters: $("posFilters"),
   noPositions: $("noPositions"),
+  noFilteredPositions: $("noFilteredPositions"),
   fillsSection: $("fillsSection"),
   fillsList: $("fillsList"),
   noFills: $("noFills"),
@@ -41,7 +44,12 @@ const state = {
   pollMs: 30000,
   lastFillTid: null, // highest trade id seen, to detect new activity
   firstLoad: true,
+  positions: [], // last fetched assetPositions, cached for re-filtering
+  coinFilter: new Set(["BTC", "ETH"]), // coins shown; default BTC + ETH only
+  filterTouched: false, // once the user changes the filter, stop auto-defaulting
 };
+
+const DEFAULT_COINS = ["BTC", "ETH"];
 
 // ---------- formatting helpers ----------
 function fmtUsd(n, { sign = false } = {}) {
@@ -113,19 +121,82 @@ function renderSummary(clearing) {
 }
 
 function renderPositions(clearing) {
-  const positions = clearing?.assetPositions || [];
-  el.positionsList.innerHTML = "";
+  // cache the raw positions so filter toggles can re-render without a refetch
+  state.positions = (clearing?.assetPositions || [])
+    .map((ap) => ap.position)
+    .filter(Boolean);
   el.positionsSection.hidden = false;
+  renderFilterBar();
+  applyPositionFilter();
+}
 
-  if (positions.length === 0) {
+// Build one toggle chip per coin the wallet holds. BTC/ETH default on.
+function renderFilterBar() {
+  const coins = [...new Set(state.positions.map((p) => p.coin))];
+  // drop any filtered coins that are no longer held
+  for (const c of [...state.coinFilter]) {
+    if (!coins.includes(c) && !DEFAULT_COINS.includes(c)) state.coinFilter.delete(c);
+  }
+  el.posFilters.innerHTML = "";
+  if (coins.length === 0) return;
+
+  // "All" chip
+  const allActive = coins.every((c) => state.coinFilter.has(c));
+  el.posFilters.appendChild(makeChip("All", allActive, () => {
+    state.filterTouched = true;
+    if (allActive) {
+      state.coinFilter = new Set(DEFAULT_COINS.filter((c) => coins.includes(c)));
+    } else {
+      state.coinFilter = new Set(coins);
+    }
+    renderFilterBar();
+    applyPositionFilter();
+  }));
+
+  for (const coin of coins) {
+    const active = state.coinFilter.has(coin);
+    el.posFilters.appendChild(makeChip(coin, active, () => {
+      state.filterTouched = true;
+      if (state.coinFilter.has(coin)) state.coinFilter.delete(coin);
+      else state.coinFilter.add(coin);
+      renderFilterBar();
+      applyPositionFilter();
+    }));
+  }
+}
+
+function makeChip(label, active, onClick) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "chip" + (active ? " active" : "");
+  btn.textContent = label;
+  btn.setAttribute("aria-pressed", String(active));
+  btn.addEventListener("click", onClick);
+  return btn;
+}
+
+function applyPositionFilter() {
+  el.positionsList.innerHTML = "";
+  const total = state.positions.length;
+
+  if (total === 0) {
     el.noPositions.hidden = false;
+    el.noFilteredPositions.hidden = true;
+    el.posCount.textContent = "";
     return;
   }
   el.noPositions.hidden = true;
 
-  for (const ap of positions) {
-    const p = ap.position;
-    if (!p) continue;
+  const shown = state.positions.filter((p) => state.coinFilter.has(p.coin));
+  el.posCount.textContent = `${shown.length} of ${total}`;
+
+  if (shown.length === 0) {
+    el.noFilteredPositions.hidden = false;
+    return;
+  }
+  el.noFilteredPositions.hidden = true;
+
+  for (const p of shown) {
     const size = Number(p.szi);
     const isLong = size >= 0;
     const upnl = Number(p.unrealizedPnl || 0);
@@ -134,9 +205,7 @@ function renderPositions(clearing) {
     item.className = "pos-item";
     item.innerHTML = `
       <div class="pos-left">
-        <span class="coin">${escapeHtml(p.coin)}
-          <span class="side-tag ${isLong ? "side-long" : "side-short"}">${isLong ? "LONG" : "SHORT"}</span>
-        </span>
+        <span class="coin"><span class="coin-name">${escapeHtml(p.coin)}</span><span class="side-tag ${isLong ? "side-long" : "side-short"}">${isLong ? "LONG" : "SHORT"}</span></span>
         <span class="sub">Size ${fmtNum(Math.abs(size))} · Entry ${fmtUsd(p.entryPx)}</span>
       </div>
       <div class="pos-right">
@@ -292,6 +361,8 @@ async function track(addr) {
   state.address = clean;
   state.lastFillTid = null;
   state.firstLoad = true;
+  state.coinFilter = new Set(DEFAULT_COINS); // reset to BTC/ETH default for the new wallet
+  state.filterTouched = false;
   localStorage.setItem(LS_ADDR, clean);
 
   el.trackedAddr.textContent = shortAddr(clean);
@@ -362,4 +433,3 @@ function init() {
 }
 
 init();
-

@@ -93,9 +93,14 @@
 
       <!-- Open positions -->
       <section id="positionsSection" class="card" hidden>
-        <h2 class="section-title">Open positions</h2>
+        <div class="section-head">
+          <h2 class="section-title">Open positions</h2>
+          <span id="posCount" class="pos-count"></span>
+        </div>
+        <div id="posFilters" class="filter-bar" role="group" aria-label="Filter positions by coin"></div>
         <div id="positionsList" class="pos-list"></div>
         <p id="noPositions" class="empty-note" hidden>No open positions.</p>
+        <p id="noFilteredPositions" class="empty-note" hidden>No positions match the selected coins.</p>
       </section>
 
       <!-- Recent fills -->
