@@ -94,6 +94,20 @@ body {
 }
 .icon-btn:active { transform: scale(0.9); transition-duration: 0.1s; }
 
+.header-actions { display: flex; align-items: center; gap: 8px; }
+.lang-select {
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .content { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 
 .card {
@@ -114,6 +128,39 @@ body {
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .section-head .section-title { margin-bottom: 0; }
 .pos-count { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Collapsible section header (recent fills) */
+.collapse-head {
+  width: 100%;
+  align-items: center;
+  background: none;
+  border: none;
+  padding: 0;
+  margin-bottom: 0;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.collapse-chevron {
+  color: var(--text-dim);
+  font-size: 18px;
+  line-height: 1;
+  transition: transform 0.34s var(--spring);
+}
+.collapse-head[aria-expanded="true"] .collapse-chevron { transform: rotate(180deg); }
+.collapse-body {
+  overflow: hidden;
+  margin-top: 12px;
+  transition: max-height 0.4s var(--ease-out), opacity 0.3s var(--ease-out), margin-top 0.3s var(--ease-out);
+  max-height: 2000px;
+  opacity: 1;
+}
+.collapse-body.collapsed {
+  max-height: 0;
+  opacity: 0;
+  margin-top: 0;
+}
 
 .filter-bar {
   display: flex;
@@ -347,16 +394,17 @@ body {
   min-width: 0; /* let the grid cell shrink so its content can wrap, not clip */
 }
 .metric-label { display: block; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Value auto-sizes to the text and wraps rather than overflowing the card.
-   clamp() shrinks large figures (e.g. $27,157,646.44) so they stay inside. */
+/* Value stays on ONE line; JS (fitMetricText) shrinks the font via --fit
+   so large figures like $27,157,646.44 never wrap or clip. */
 .metric-value {
   display: block;
-  font-size: clamp(15px, 4.6vw, 20px);
+  font-size: calc(20px * var(--fit, 1));
   font-weight: 680;
   margin-top: 4px;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
   line-height: 1.2;
 }
 .metric-value.up { color: var(--up); }
@@ -382,31 +430,47 @@ body {
   transition: transform 0.34s var(--spring), border-color 0.2s var(--ease-out);
 }
 .pos-item:active { transform: scale(0.985); transition-duration: 0.1s; }
+/* Header row: coin + side on the left, PnL (amount + %) on the right */
 .pos-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
-.pos-meta {
+.pos-pnl {
   display: flex;
-  gap: 10px;
-  margin-top: 10px;
-  padding-top: 10px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+.pos-pnl-amt { font-weight: 680; font-size: 15px; }
+.pos-pnl-pct { font-size: 12px; opacity: 0.85; }
+
+/* Metrics laid out in a roomy grid — each label on its own line above its
+   value, so nothing is cramped onto one condensed line for mobile reading. */
+.pos-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px 10px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px solid var(--border);
 }
-.meta-cell { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
-.meta-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-dim); }
-.meta-value { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meta-value.warn { color: #f0a13a; }
-.meta-value.muted { color: var(--text-dim); }
-.pos-left, .fill-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 auto; }
+.pcell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pcell-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-dim); }
+.pcell-value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcell-value.warn { color: #f0a13a; }
+.pcell-value.muted { color: var(--text-dim); }
+
+.fill-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 auto; }
 .coin { font-weight: 650; font-size: 15px; display: flex; align-items: center; gap: 6px; min-width: 0; }
 .coin-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .side-tag { flex: 0 0 auto; }
 .sub { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pos-right, .fill-right { text-align: right; font-variant-numeric: tabular-nums; flex: 0 0 auto; max-width: 55%; }
-.pos-right .val, .fill-right .val { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.fill-right { text-align: right; font-variant-numeric: tabular-nums; flex: 0 0 auto; max-width: 55%; }
+.fill-right .val { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 
 .side-tag {
   display: inline-block;

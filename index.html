@@ -16,15 +16,21 @@
         <span class="brand-dot"></span>
         <h1>HL Tracker</h1>
       </div>
-      <button id="themeToggle" class="icon-btn" title="Toggle light / dark / system" aria-label="Toggle theme">
-        <span class="theme-glyph">◐</span>
-      </button>
+      <div class="header-actions">
+        <select id="langSelect" class="lang-select" aria-label="Language">
+          <option value="en">EN</option>
+          <option value="zh-CN">中文</option>
+        </select>
+        <button id="themeToggle" class="icon-btn" title="Toggle light / dark / system" aria-label="Toggle theme">
+          <span class="theme-glyph">◐</span>
+        </button>
+      </div>
     </header>
 
     <main class="content">
       <!-- Address input -->
       <section class="card input-card">
-        <label for="addrInput" class="field-label">Add a wallet</label>
+        <label for="addrInput" class="field-label" data-i18n="addWallet">Add a wallet</label>
         <div class="input-row">
           <input
             id="addrInput"
@@ -33,9 +39,10 @@
             autocomplete="off"
             autocapitalize="none"
             spellcheck="false"
+            data-i18n-attr="placeholder:addrPlaceholder"
             placeholder="0x… Hyperliquid address"
           />
-          <button id="trackBtn" class="btn-primary">Add</button>
+          <button id="trackBtn" class="btn-primary" data-i18n="add">Add</button>
         </div>
         <p id="inputError" class="input-error" hidden></p>
 
@@ -45,7 +52,7 @@
             <span id="notifyLabel">Enable notifications</span>
           </button>
           <label class="poll-select">
-            <span>Refresh</span>
+            <span data-i18n="refresh">Refresh</span>
             <select id="pollSelect">
               <option value="15000">15s</option>
               <option value="30000" selected>30s</option>
@@ -76,19 +83,19 @@
         </div>
         <div class="metrics">
           <div class="metric">
-            <span class="metric-label">Account value</span>
+            <span class="metric-label" data-i18n="accountValue">Account value</span>
             <span class="metric-value" id="mAccountValue">—</span>
           </div>
           <div class="metric">
-            <span class="metric-label">Open position notional</span>
+            <span class="metric-label" data-i18n="notional">Open position notional</span>
             <span class="metric-value" id="mNotional">—</span>
           </div>
           <div class="metric">
-            <span class="metric-label">Unrealized PnL</span>
+            <span class="metric-label" data-i18n="unrealizedPnl">Unrealized PnL</span>
             <span class="metric-value" id="mUpnl">—</span>
           </div>
           <div class="metric">
-            <span class="metric-label">Withdrawable</span>
+            <span class="metric-label" data-i18n="withdrawable">Withdrawable</span>
             <span class="metric-value" id="mWithdrawable">—</span>
           </div>
         </div>
@@ -97,24 +104,29 @@
       <!-- Open positions -->
       <section id="positionsSection" class="card" hidden>
         <div class="section-head">
-          <h2 class="section-title">Open positions</h2>
+          <h2 class="section-title" data-i18n="openPositions">Open positions</h2>
           <span id="posCount" class="pos-count"></span>
         </div>
         <div id="posFilters" class="filter-bar" role="group" aria-label="Filter positions by coin"></div>
         <div id="positionsList" class="pos-list"></div>
-        <p id="noPositions" class="empty-note" hidden>No open positions.</p>
-        <p id="noFilteredPositions" class="empty-note" hidden>No positions match the selected coins.</p>
+        <p id="noPositions" class="empty-note" hidden data-i18n="noPositions">No open positions.</p>
+        <p id="noFilteredPositions" class="empty-note" hidden data-i18n="noFilteredPositions">No positions match the selected coins.</p>
       </section>
 
-      <!-- Recent fills -->
+      <!-- Recent fills (collapsible) -->
       <section id="fillsSection" class="card" hidden>
-        <h2 class="section-title">Recent fills</h2>
-        <div id="fillsList" class="fills-list"></div>
-        <p id="noFills" class="empty-note" hidden>No recent fills.</p>
+        <button id="fillsToggle" class="section-head collapse-head" aria-expanded="true" aria-controls="fillsBody">
+          <h2 class="section-title" data-i18n="recentFills">Recent fills</h2>
+          <span class="collapse-chevron" aria-hidden="true">⌄</span>
+        </button>
+        <div id="fillsBody" class="collapse-body">
+          <div id="fillsList" class="fills-list"></div>
+          <p id="noFills" class="empty-note" hidden data-i18n="noFills">No recent fills.</p>
+        </div>
       </section>
 
       <section class="disclaimer">
-        <p>Data from Hyperliquid's public info API. Read-only. No keys, no custody. Not financial advice.</p>
+        <p data-i18n="disclaimer">Data from Hyperliquid's public info API. Read-only. No keys, no custody. Not financial advice.</p>
       </section>
 
       <footer class="app-footer">
