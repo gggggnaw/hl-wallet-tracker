@@ -344,9 +344,21 @@ body {
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 12px;
+  min-width: 0; /* let the grid cell shrink so its content can wrap, not clip */
 }
-.metric-label { display: block; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
-.metric-value { display: block; font-size: 20px; font-weight: 680; margin-top: 4px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.metric-label { display: block; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Value auto-sizes to the text and wraps rather than overflowing the card.
+   clamp() shrinks large figures (e.g. $27,157,646.44) so they stay inside. */
+.metric-value {
+  display: block;
+  font-size: clamp(15px, 4.6vw, 20px);
+  font-weight: 680;
+  margin-top: 4px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
 .metric-value.up { color: var(--up); }
 .metric-value.down { color: var(--down); }
 
@@ -418,8 +430,11 @@ body {
 
 .empty-note { color: var(--text-dim); font-size: 14px; text-align: center; padding: 8px 0; }
 
-.disclaimer { text-align: center; padding: 8px 4px 24px; }
+.disclaimer { text-align: center; padding: 8px 4px 12px; }
 .disclaimer p { font-size: 11px; color: var(--text-dim); line-height: 1.5; }
+
+.app-footer { text-align: center; padding: 4px 4px calc(24px + env(safe-area-inset-bottom)); }
+.app-footer p { font-size: 12px; font-weight: 600; letter-spacing: -0.01em; color: var(--text-dim); }
 
 @media (min-width: 480px) {
   .metrics { grid-template-columns: repeat(4, 1fr); }
